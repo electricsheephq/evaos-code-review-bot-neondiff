@@ -480,6 +480,50 @@ describe("finding normalization and review policy", () => {
   });
 });
 
+describe("documentation findings keep their category in the posted text (#1301)", () => {
+  it("posts an outside-diff documentation finding about tokens and sessions as Docs only", () => {
+    const path = "docs/architecture/system-map.md";
+    const result = normalizeFindingsForReview(
+      [
+        {
+          severity: "P1",
+          category: "docs_only",
+          path,
+          line: 40,
+          title: "Token cap section contradicts the session budget",
+          body: "The paragraph says the token cap applies per session, but the table lists it per conversation.",
+          confidence: 0.9
+        }
+      ],
+      { outsideDiffPaths: new Set([path]) }
+    );
+
+    expect(result.comments).toHaveLength(1);
+    expect(result.comments[0]).toMatchObject({ category: "docs_only" });
+    expect(result.comments[0].body).toContain("Category: Docs only");
+    expect(result.comments[0].body).not.toContain("Category: Auth");
+    expect(decideReviewEvent(result.comments)).toBe("COMMENT");
+  });
+
+  it("still posts the same prose on a code path as Auth and keeps it REQUEST_CHANGES-eligible", () => {
+    const result = normalizeFindingsForReview([
+      {
+        severity: "P1",
+        category: "docs_only",
+        path: "src/session-store.ts",
+        line: 12,
+        title: "Token cap applies per session instead of per conversation",
+        body: "The session store resets the token cap on every session, so long conversations exceed it.",
+        confidence: 0.9
+      }
+    ]);
+
+    expect(result.comments[0]).toMatchObject({ category: "auth" });
+    expect(result.comments[0].body).toContain("Category: Auth");
+    expect(decideReviewEvent(result.comments)).toBe("REQUEST_CHANGES");
+  });
+});
+
 describe("same-run near-duplicate suppression (#281)", () => {
   function base(overrides: Partial<Finding> & Pick<Finding, "path" | "line" | "title">): Finding {
     return {

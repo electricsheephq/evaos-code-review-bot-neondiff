@@ -165,7 +165,12 @@ describe("deterministic review gate", () => {
     expect(gate.summary.requestChangesEligible).toBe(0);
   });
 
-  it("keeps docs-only findings advisory unless taxonomy validates a release regression", () => {
+  it("keeps docs-only findings advisory even when the prose mentions a rollback (#1301)", () => {
+    // Before #1301, keyword inference escalated this documentation finding to release_regression and
+    // made it REQUEST_CHANGES-eligible. On a 14-day replay of saved reviews that rule relabelled 28 of
+    // 66 real documentation findings as release regressions, all of them documentation fixes, so on
+    // .md/.mdx files the escalation now fires only for a leaked secret. A model that judges the
+    // documented instruction itself a release regression can still say so (next test).
     const gate = applyDeterministicReviewGate({
       files: [
         {
@@ -177,6 +182,31 @@ describe("deterministic review gate", () => {
         {
           severity: "P0",
           category: "docs_only",
+          path: "docs/operator-cli.md",
+          line: 2,
+          title: "Unsafe rollback command",
+          body: "The documented rollback command points at the wrong live config.",
+          confidence: 0.95
+        }
+      ]
+    });
+
+    expect(gate.event).toBe("COMMENT");
+    expect(gate.summary.categoryCounts).toEqual({ docs_only: 1 });
+  });
+
+  it("still blocks a documentation finding the model labels a release regression", () => {
+    const gate = applyDeterministicReviewGate({
+      files: [
+        {
+          filename: "docs/operator-cli.md",
+          patch: "@@ -1,1 +1,2 @@\n Run rollback.\n+Run unsafe rollback."
+        }
+      ],
+      findings: [
+        {
+          severity: "P0",
+          category: "release_regression",
           path: "docs/operator-cli.md",
           line: 2,
           title: "Unsafe rollback command",
