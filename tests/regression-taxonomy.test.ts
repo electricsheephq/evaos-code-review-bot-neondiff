@@ -140,6 +140,25 @@ describe("documentation paths do not escalate on prose (#1301)", () => {
     expect(normalizeFindingCategory(leaked)).toBe("security_boundary");
   });
 
+  it("keeps ordinary token, session and password documentation prose in docs_only (review of #1302)", () => {
+    // Sentences from the #1302 reviews: a word list that tried to catch leaked tokens in documentation
+    // escalated each of these, so documentation escalation stays limited to the security needles.
+    const prose = [
+      ["Token budget is wrong", "The published token budget contradicts the configuration."],
+      ["Token counts are estimates", "The table shows estimated rather than actual token counts."],
+      ["Session claim is stale", "The guide claims the API exposes remaining tokens per session."],
+      ["Status code mismatch", "The reference says requests without a valid token return 403, but the handler returns 401."],
+      ["Token lifetime mismatch", "The guide says a valid session token lasts 24 hours; the config sets 12."],
+      ["Budget wording", "Input tokens leak into the summary budget according to this section."],
+      ["Password policy mismatch", "The actual password policy requires 8 characters."]
+    ];
+    for (const [title, body] of prose) {
+      expect(normalizeFindingCategory(full({ category: "docs_only", path: "docs/reference.md", title, body }))).toBe("docs_only");
+    }
+    // Main relabelled the first five through bare "token"/"session" inference, so this pins #1301.
+    expect(inferRegressionCategory(full({ category: "docs_only", path: "docs/reference.md", title: prose[3][0], body: prose[3][1] }))).toBe("auth");
+  });
+
   it("ignores a security word that appears only in the documentation file name", () => {
     expect(
       normalizeFindingCategory(
