@@ -94,15 +94,35 @@ export function normalizeFindingCategory(finding: Finding): RegressionCategory {
   // Absent or "unknown" model category falls through to inference as before. The first-match-wins
   // chain in inferRegressionCategory is a deliberate risk-priority arbiter (scoring was evaluated
   // and dropped after it misclassified security findings on the overlapping needle substrate).
+  //
+  // Documentation files (#1301): prose in a .md/.mdx file can mention a token, a session or an API
+  // without carrying an auth or API regression, so on those paths the override fires only for the
+  // leaked-secret class, where the document itself can expose a secret. The security needles are
+  // tested directly against the finding text (not the path, whose file name only says what the
+  // document is about) because the first-match chain checks data_loss before security_boundary.
   const inferred = inferRegressionCategory(finding);
   if (finding.category && finding.category !== "unknown") {
     const modelEligible = REGRESSION_CATEGORY_POLICY[finding.category].requestChangesEligible;
+    if (modelEligible) return finding.category;
+    if (isDocumentationPath(finding.path)) {
+      const text = `${finding.title}\n${finding.body}\n${finding.why_this_matters ?? ""}`.toLowerCase();
+      return matchesAny(text, SECURITY_BOUNDARY_NEEDLES) ? "security_boundary" : finding.category;
+    }
     const inferredEligible = inferred !== "unknown" && REGRESSION_CATEGORY_POLICY[inferred].requestChangesEligible;
-    if (!modelEligible && inferredEligible) return inferred;
-    return finding.category;
+    return inferredEligible ? inferred : finding.category;
   }
   return inferred;
 }
+
+// Anchored extension, not the substring test inference uses: "docs/" also matches code such as
+// src/docs/x.ts, and this predicate narrows the escalation safety net (#1301).
+const DOCUMENTATION_FILE = /\.(md|mdx)$/i;
+
+function isDocumentationPath(path: string): boolean {
+  return DOCUMENTATION_FILE.test(path.trim());
+}
+
+const SECURITY_BOUNDARY_NEEDLES = ["secret", "credential", "private key", "api key", "access token", "leaked token", "cookie", "xss", "csrf", "ssrf", "injection"];
 
 export function countCategories(comments: Pick<ReviewComment, "category">[]): Partial<Record<RegressionCategory, number>> {
   const counts: Partial<Record<RegressionCategory, number>> = {};
@@ -120,7 +140,7 @@ export function inferRegressionCategory(finding: Pick<Finding, "path" | "title" 
   ) {
     return "data_loss";
   }
-  if (matchesAny(haystack, ["secret", "credential", "private key", "api key", "access token", "leaked token", "cookie", "xss", "csrf", "ssrf", "injection"])) {
+  if (matchesAny(haystack, SECURITY_BOUNDARY_NEEDLES)) {
     return "security_boundary";
   }
   if (matchesAny(haystack, ["auth", "permission", "unauthorized", "oauth", "session", "login", "token"])) {
