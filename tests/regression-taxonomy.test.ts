@@ -153,6 +153,20 @@ describe("documentation paths do not escalate on prose (#1301)", () => {
     expect(normalizeFindingCategory(full({ category: "docs_only", path: "docs/architecture/system-map.md", ...tokenProse }))).toBe("docs_only");
   });
 
+  it("escalates live or real secrets in documentation, and ignores an exposure word far from a token", () => {
+    const docs = (title: string, body: string) => normalizeFindingCategory(full({ category: "docs_only", path: "docs/setup.md", title, body }));
+    expect(docs("README includes a live bearer token", "The quick-start block carries the bearer value.")).toBe("security_boundary");
+    expect(docs("Setup guide commits real database credentials", "The example connection string is the production one.")).toBe("security_boundary");
+    expect(docs("Guide pastes the admin password", "Step 3 shows the value in plain text.")).toBe("security_boundary");
+    // Real release-note prose (v0.27.0-rc3): LLM tokens in one sentence, "production exposure" in another.
+    expect(
+      docs(
+        "Fleet-proven defaults claim contradicts the upgrade table",
+        "This says every new default except the 24,000-token leaf input has run on all managed profiles for weeks. The current wording overstates production exposure for release-candidate behavior."
+      )
+    ).toBe("docs_only");
+  });
+
   it("ignores a security word that appears only in the documentation file name", () => {
     expect(
       normalizeFindingCategory(
