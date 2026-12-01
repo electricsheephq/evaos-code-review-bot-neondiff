@@ -106,7 +106,7 @@ export function normalizeFindingCategory(finding: Finding): RegressionCategory {
     if (modelEligible) return finding.category;
     if (isDocumentationPath(finding.path)) {
       const text = `${finding.title}\n${finding.body}\n${finding.why_this_matters ?? ""}`.toLowerCase();
-      return matchesAny(text, SECURITY_BOUNDARY_NEEDLES) ? "security_boundary" : finding.category;
+      return describesSecretInDocumentation(text) ? "security_boundary" : finding.category;
     }
     const inferredEligible = inferred !== "unknown" && REGRESSION_CATEGORY_POLICY[inferred].requestChangesEligible;
     return inferredEligible ? inferred : finding.category;
@@ -123,6 +123,22 @@ function isDocumentationPath(path: string): boolean {
 }
 
 const SECURITY_BOUNDARY_NEEDLES = ["secret", "credential", "private key", "api key", "access token", "leaked token", "cookie", "xss", "csrf", "ssrf", "injection"];
+
+// A documentation finding can report an exposed secret without a security needle ("README publishes
+// a live GitHub token"), so on documentation files a secret-type noun next to an exposure word also
+// counts. Prose about a token budget or a session limit has the noun but no exposure word.
+const DOCUMENTATION_SECRET_NOUNS = ["token", "tokens", "password", "passwords", "passphrase", "access key", "bearer"];
+const DOCUMENTATION_EXPOSURE_WORDS = [
+  "publish", "publishes", "published", "expose", "exposes", "exposed", "exposure", "leak", "leaks", "leaked", "leaking",
+  "paste", "pastes", "pasted", "hardcode", "hardcodes", "hardcoded", "plaintext", "plain text", "in the clear"
+];
+
+function describesSecretInDocumentation(text: string): boolean {
+  return (
+    matchesAny(text, SECURITY_BOUNDARY_NEEDLES) ||
+    (matchesAny(text, DOCUMENTATION_SECRET_NOUNS) && matchesAny(text, DOCUMENTATION_EXPOSURE_WORDS))
+  );
+}
 
 export function countCategories(comments: Pick<ReviewComment, "category">[]): Partial<Record<RegressionCategory, number>> {
   const counts: Partial<Record<RegressionCategory, number>> = {};

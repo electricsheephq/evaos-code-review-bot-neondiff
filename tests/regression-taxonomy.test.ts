@@ -140,6 +140,19 @@ describe("documentation paths do not escalate on prose (#1301)", () => {
     expect(normalizeFindingCategory(leaked)).toBe("security_boundary");
   });
 
+  it("still escalates a documentation finding that reports an exposed token without a security needle", () => {
+    // Review of #1302: "live GitHub token" matches no security needle, but the finding reports an exposure.
+    const exposed = full({
+      category: "docs_only",
+      path: "README.md",
+      title: "README publishes a live GitHub token",
+      body: "Anyone who reads the example can use the token to push to the repository."
+    });
+    expect(normalizeFindingCategory(exposed)).toBe("security_boundary");
+    // The benign token-budget prose above has the noun but no exposure word, so it stays docs_only.
+    expect(normalizeFindingCategory(full({ category: "docs_only", path: "docs/architecture/system-map.md", ...tokenProse }))).toBe("docs_only");
+  });
+
   it("ignores a security word that appears only in the documentation file name", () => {
     expect(
       normalizeFindingCategory(
