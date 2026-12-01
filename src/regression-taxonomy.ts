@@ -106,7 +106,7 @@ export function normalizeFindingCategory(finding: Finding): RegressionCategory {
     if (modelEligible) return finding.category;
     if (isDocumentationPath(finding.path)) {
       const text = `${finding.title}\n${finding.body}\n${finding.why_this_matters ?? ""}`.toLowerCase();
-      return describesSecretInDocumentation(text) ? "security_boundary" : finding.category;
+      return matchesAny(text, SECURITY_BOUNDARY_NEEDLES) ? "security_boundary" : finding.category;
     }
     const inferredEligible = inferred !== "unknown" && REGRESSION_CATEGORY_POLICY[inferred].requestChangesEligible;
     return inferredEligible ? inferred : finding.category;
@@ -123,25 +123,6 @@ function isDocumentationPath(path: string): boolean {
 }
 
 const SECURITY_BOUNDARY_NEEDLES = ["secret", "credential", "private key", "api key", "access token", "leaked token", "cookie", "xss", "csrf", "ssrf", "injection"];
-
-// A documentation finding can report an exposed secret without a security needle ("README publishes
-// a live GitHub token", "the guide commits real database credentials"), so on documentation files a
-// secret-type noun also counts when an exposure word is within five words of it, or when it reads as a
-// live/real secret. Prose about a token budget or a session limit has neither. On a replay of 391
-// saved documentation findings this added no escalation to a docs_only or proof_gap finding.
-const SECRET_NOUN = "(?:tokens?|passwords?|passphrases?|credentials?|secrets?|bearer|cookies?|(?:api|access|private) keys?)";
-const EXPOSURE_WORD = "(?:publish(?:es|ed|ing)?|expos(?:e|es|ed|ing|ure)|leak(?:s|ed|ing)?|past(?:e|es|ed|ing)|hard-?cod(?:e|es|ed|ing)|plain ?text|in the clear|embed(?:s|ded|ding)?)";
-const WITHIN_FIVE_WORDS = "(?:[^a-z0-9]+[a-z0-9]+){0,5}?[^a-z0-9]+";
-const EXPOSED_SECRET = new RegExp(
-  `(?:^|[^a-z0-9])(?:${SECRET_NOUN}${WITHIN_FIVE_WORDS}${EXPOSURE_WORD}|${EXPOSURE_WORD}${WITHIN_FIVE_WORDS}${SECRET_NOUN})(?:[^a-z0-9]|$)`
-);
-const LIVE_SECRET = new RegExp(
-  `(?:^|[^a-z0-9])(?:live|real|actual|valid|working|unredacted|unmasked)[^a-z0-9]+(?:[a-z0-9-]+[^a-z0-9]+)?${SECRET_NOUN}(?:[^a-z0-9]|$)`
-);
-
-function describesSecretInDocumentation(text: string): boolean {
-  return matchesAny(text, SECURITY_BOUNDARY_NEEDLES) || EXPOSED_SECRET.test(text) || LIVE_SECRET.test(text);
-}
 
 export function countCategories(comments: Pick<ReviewComment, "category">[]): Partial<Record<RegressionCategory, number>> {
   const counts: Partial<Record<RegressionCategory, number>> = {};
