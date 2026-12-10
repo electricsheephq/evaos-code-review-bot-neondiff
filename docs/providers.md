@@ -32,7 +32,7 @@ Official/provider-owned docs:
 
 Discovery/resource catalogs:
 
-- [cheahjs/free-llm-api-resources](https://github.com/cheahjs/free-llm-api-resources)
+- [mnfst/awesome-free-llm-apis](https://github.com/mnfst/awesome-free-llm-apis)
 
 External catalogs are volatile resource directories. Treat them as a place to
 find candidates, quotas, and trial/free-tier notes, not as evidence that a
