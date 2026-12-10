@@ -352,7 +352,7 @@ resources:
   [Z.AI OpenAI SDK compatibility](https://docs.z.ai/guides/develop/openai/python)
 - [Z.AI current GLM coding model guidance](https://docs.z.ai/devpack/latest-model)
 - [Ollama OpenAI compatibility docs](https://docs.ollama.com/api/openai-compatibility)
-- [cheahjs/free-llm-api-resources](https://github.com/cheahjs/free-llm-api-resources)
+- [mnfst/awesome-free-llm-apis](https://github.com/mnfst/awesome-free-llm-apis)
   for volatile free/trial provider discovery, not NeonDiff compatibility proof
 
 Small NeonDiff compatibility matrix:
